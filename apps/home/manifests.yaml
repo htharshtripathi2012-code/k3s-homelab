@@ -1,0 +1,88 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: homer
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: homer-config
+  namespace: homer
+data:
+  config.yml: |
+    title: "laptop-server"
+    subtitle: "K3s Homelab"
+    header: true
+    footer: false
+    columns: "2"
+    services:
+      - name: "Apps & Monitoring"
+        icon: "fas fa-server"
+        items:
+          - name: "Argo CD"
+            subtitle: "GitOps continuous delivery"
+            url: "http://192.168.1.186/"
+            target: "_blank"
+          - name: "Uptime Kuma"
+            subtitle: "Endpoint & service uptime checks"
+            url: "http://192.168.1.186/uptime/"
+            target: "_blank"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: homer
+  namespace: homer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: homer
+  template:
+    metadata:
+      labels:
+        app: homer
+    spec:
+      containers:
+        - name: homer
+          image: b4bz/homer:latest
+          ports:
+            - containerPort: 8080
+          volumeMounts:
+            - name: config
+              mountPath: /www/assets/config.yml
+              subPath: config.yml
+      volumes:
+        - name: config
+          configMap:
+            name: homer-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: homer
+  namespace: homer
+spec:
+  selector:
+    app: homer
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: homer-ingress
+  namespace: homer
+spec:
+  ingressClassName: traefik
+  rules:
+    - http:
+        paths:
+          - path: /homer
+            pathType: Prefix
+            backend:
+              service:
+                name: homer
+                port:
+                  number: 8080
